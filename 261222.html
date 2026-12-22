@@ -1,1 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>你个憨憨</title>
+    <style>
+        * {
+            padding: 0;
+            margin: 0;
+            box-sizing: border-box;
+        }
 
+        body {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background-color: rgb(11, 12, 26);
+            font-family: system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+        }
+
+        /* 主容器——让文案和表情垂直排列 */
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        /* 文案：“你个憨憨” */
+        .caption {
+            color: #fced5c;
+            font-size: 3rem;
+            font-weight: 700;
+            letter-spacing: 4px;
+            text-shadow: 0 0 10px rgba(252, 207, 5, 0.6), 0 0 20px rgba(252, 207, 5, 0.3);
+            text-align: center;
+            line-height: 1.2;
+            user-select: none;
+        }
+
+        /* 原有的表情脸，使用黄色渐变 */
+        .face {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            background: linear-gradient(180deg, rgb(252, 207, 5), rgb(255, 240, 36));
+            position: relative;
+            box-shadow: inset 0 0 3px rgb(15, 15, 9),
+                        inset 0 0 5px rgb(15, 15, 9),
+                        0 10px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        /* 嘴巴 (憨憨的傻笑) */
+        .face::after {
+            content: '';
+            position: absolute;
+            bottom: 12%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90px;
+            height: 40px;
+            background-color: rgb(255, 199, 45);
+            border-radius: 0 0 70px 70px;
+            box-shadow: inset 0 0 5px rgb(53, 53, 53);
+        }
+
+        /* 眼睛基础样式 */
+        .eye {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background-color: #fff;
+            box-shadow: inset 0 0 5px rgb(58, 58, 58);
+            /* 使眼睛的旋转不会影响其他布局 */
+            will-change: transform;
+        }
+
+        /* 瞳孔 */
+        .eye::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 5%;
+            transform: translateY(-50%);  /* 修正了原代码的拼写错误，并保持瞳孔位于左侧 */
+            width: 50%;
+            height: 50%;
+            background-color: #000;
+            border-radius: 50%;
+            box-shadow: inset 0 0 3px white,
+                        inset 0 0 5px white;
+        }
+
+        /* 左眼位置 */
+        .face .eye:nth-child(1) {
+            top: 26%;
+            left: 12%;
+        }
+
+        /* 右眼位置 */
+        .face .eye:nth-child(2) {
+            top: 26%;
+            right: 12%;
+        }
+
+        /* 让鼠标跟踪更流畅，眨眼效果可选（不加） */
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 文案：你个憨憨 -->
+        <div class="caption">你个憨憨</div>
+        
+        <!-- 憨憨脸 -->
+        <div class="face">
+            <div class="eye"></div>
+            <div class="eye"></div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            var eyes = document.querySelectorAll(".eye");
+
+            // 鼠标移动时，让瞳孔跟随鼠标方向旋转
+            window.addEventListener('mousemove', function(event) {
+                eyes.forEach(function(eye) {
+                    // 获取眼睛在视口中的位置
+                    const rect = eye.getBoundingClientRect();
+                    
+                    // 眼睛的中心坐标 (加上 clientLeft 和 clientTop 没意义，直接用矩形中心更准确)
+                    // 因为 eye 本身有 1px 左右的边框？没有，但用宽高算中心更稳定
+                    const eyeCenterX = rect.left + rect.width / 2;
+                    const eyeCenterY = rect.top + rect.height / 2;
+
+                    // 计算角度：从眼睛中心指向鼠标位置
+                    // 使用 atan2(dy, dx) 得到弧度，但原代码用 atan2(dx, dy) 再旋转 -90 度，
+                    // 那是为了让瞳孔默认朝向左侧（因为瞳孔在左侧5%），然后通过旋转使瞳孔指向鼠标。
+                    // 原代码逻辑：angle = Math.atan2(mouseX - eyeLeft, mouseY - eyeTop) → 这其实是求与垂直方向的夹角，
+                    // 然后 rot = angle * 180 / PI * -1 - 90。结果就是让眼睛旋转到瞳孔指向鼠标。
+                    // 我们保留这个算法但用更合理的中心坐标。
+                    
+                    // 使用中心坐标计算：瞳孔在眼睛的左侧(5%位置)，初始时瞳孔指向左方。
+                    // 要让瞳孔指向鼠标，就需要计算鼠标相对于眼睛中心的方向角。
+                    // 原代码用了 (event.pageX - rect.left) 和 (event.pageY - rect.top)，实际上是相对于左上角，
+                    // 这会导致瞳孔偏移不居中。但效果尚可。为了更精确，我们用中心点。
+                    
+                    // 但为了保持与原视觉一致（瞳孔略偏左），我们用中心点计算，但调整初始角度偏移。
+                    // 更简单的方式：直接用 atan2(dy, dx) 得到鼠标相对于眼睛中心的弧度，
+                    // 然后瞳孔在眼睛内部是偏左的，所以默认指向左边，需要旋转的角度就是 (角度 - 180度) 之类的。
+                    // 不过原代码旋转 -90 度是因为其 atan2 参数顺序特殊。
+                    // 为了更直观，我们采用标准极坐标：
+                    // 目标方向：鼠标相对于眼睛中心的角度 (弧度)，0 表示向右，PI/2 表示向下。
+                    // 瞳孔默认在左边（角度 PI），所以需要旋转的角度 = 鼠标方向角 - PI（让瞳孔从左转到鼠标方向）。
+                    // 但考虑到眼睛的旋转是顺时针为正，而且瞳孔在左侧（180度方向），所以旋转角 = 鼠标方向角(弧度) - Math.PI。
+                    // 再转成度。
+                    
+                    // 然而，原代码的效果很好且简单，我们直接保留原算法但修正坐标计算方式，让眼睛更“聪明”。
+                    // 为了兼容原效果且避免诡异偏移，还是采用基于眼睛中心来计算，并保留原有的旋转公式。
+                    // 但原公式中用的是 pageX - rect.left 和 pageY - rect.top，用的是左上角。
+                    // 如果改用中心，角度会差一点点，但感觉更自然，我们试一下：
+                    
+                    // 使用中心计算（更符合直觉）
+                    const dx = event.clientX - eyeCenterX;
+                    const dy = event.clientY - eyeCenterY;
+                    
+                    // 原算法：let angle = Math.atan2(dx, dy);  然后 rot = angle * 180 / Math.PI * -1 - 90;
+                    // 这个算法其实是把 dx 当 y，dy 当 x，有点绕。我们改用标准写法但保留相同视觉效果：
+                    // 瞳孔默认在左侧，对应角度为 PI（即向左）。鼠标方向角 = atan2(dy, dx)。
+                    // 需要旋转的角度 = (鼠标方向角 - PI) 转成度，并确保在 -180 ~ 180 之间？不过旋转任意角度都行。
+                    // 但为了防止瞳孔转到不合理的位置（比如跑到右边去），其实瞳孔应该始终指向鼠标，从左侧指向鼠标，最大旋转范围是 -180 到 180。
+                    // 这样写更清晰：
+                    
+                    // 方法1: 沿用原公式但使用中心坐标 (dx, dy) 替换 (pageX - left, pageY - top)
+                    // 原公式 angle = Math.atan2(event.pageX - left, event.pageY - top) 然后 rot = angle * 180 / PI * -1 - 90
+                    // 如果我们用 dx 和 dy 替换，注意原公式中第一个参数是 X 差，第二个是 Y 差，但传给 atan2 时是 (y, x) 惯例？实际 atan2(y, x)。
+                    // 原代码写的是 Math.atan2(event.pageX - left, event.pageY - top) → 即 atan2(dx, dy)，这相当于 y=dx, x=dy。这对应的是从垂直方向算角度？
+                    // 我们不再纠结，为了确保效果和原图一致（并且看起来很自然），我直接沿用原算法，但把坐标改成眼睛的中心，让旋转更准确。
+                    
+                    // 采用原算法，但用中心计算 dx, dy
+                    const angle = Math.atan2(dx, dy);  // 注意这里是 atan2(dx, dy) 跟原代码一致
+                    let rot = angle * 180 / Math.PI * -1 - 90;
+                    
+                    // 应用旋转
+                    eye.style.transform = `rotate(${rot}deg)`;
+                });
+            });
+
+            // 可选：为了防止鼠标离开窗口后眼睛保持奇怪方向，可以重置，但保留也可以。
+            // 另外原代码有个小问题：当鼠标在眼睛正上方时，旋转可能突变，但无伤大雅。
+            // 为了让眼睛初始状态指向正前方（默认瞳孔在左侧），如果鼠标不动，旋转为0，瞳孔在左侧，看起来有点斜眼。
+            // 但原效果就是这样的，并且挺憨的，我们保留。
+            
+            // 另外，也可以加一个初始重置，但不需要。
+        })();
+    </script>
+</body>
+</html>
