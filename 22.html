@@ -2,94 +2,316 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Merry Christmas</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      height: 100vh;
-      background: radial-gradient(circle at center, #1e293b 0%, #090d16 100%);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
-      color: #fff;
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
     }
+
+    html, body {
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      background: #040711;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .aurora {
+      position: fixed;
+      inset: 0;
+      background: 
+        radial-gradient(circle at 20% 20%, rgba(16, 185, 129, 0.14), transparent 45%),
+        radial-gradient(circle at 80% 30%, rgba(59, 130, 246, 0.14), transparent 45%),
+        radial-gradient(circle at 50% 85%, rgba(234, 179, 8, 0.12), transparent 50%);
+      filter: blur(30px);
+      animation: auroraMove 12s ease-in-out infinite alternate;
+      pointer-events: none;
+      z-index: 1;
+    }
+
     canvas {
       position: fixed;
       inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+    }
+
+    .overlay {
+      position: fixed;
+      bottom: clamp(28px, 7vh, 64px);
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(92vw, 760px);
+      text-align: center;
+      z-index: 3;
       pointer-events: none;
     }
-    .content {
-      position: relative;
-      z-index: 2;
-      text-align: center;
-    }
-    .tree {
-      font-size: 120px;
-      line-height: 1;
-      filter: drop-shadow(0 0 25px rgba(250, 204, 21, 0.5));
-      animation: float 3s ease-in-out infinite;
-    }
+
     h1 {
-      margin-top: 20px;
-      font-size: 2.6rem;
-      letter-spacing: 3px;
-      color: #fef08a;
-      text-shadow: 0 0 15px rgba(254, 240, 138, 0.4);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(2rem, 6vw, 3.8rem);
+      font-weight: 700;
+      letter-spacing: clamp(2px, 0.6vw, 6px);
+      background: linear-gradient(90deg, #fde047, #ffffff, #38bdf8, #fde047);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 20px rgba(253, 224, 71, 0.45));
+      animation: shine 4s linear infinite;
     }
-    p {
-      margin-top: 10px;
-      font-size: 1.05rem;
-      color: #cbd5e1;
+
+    @media (max-height: 480px) and (orientation: landscape) {
+      .overlay {
+        bottom: auto;
+        top: 50%;
+        left: auto;
+        right: 5vw;
+        transform: translateY(-50%);
+        width: 42vw;
+        text-align: right;
+      }
     }
-    @keyframes float {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-10px); }
+
+    @keyframes auroraMove {
+      0% { transform: scale(1) translate(0, 0); }
+      100% { transform: scale(1.1) translate(-2%, 3%); }
+    }
+
+    @keyframes shine {
+      to { background-position: 200% center; }
     }
   </style>
 </head>
 <body>
-  <canvas id="snow"></canvas>
-  <div class="content">
-    <div class="tree">🎄</div>
-    <h1>Merry Christmas</h1>
-    <p>圣诞快乐 · 万事胜意</p>
+
+  <div class="aurora"></div>
+  <canvas id="scene"></canvas>
+
+  <div class="overlay">
+    <!-- <h1>MERRY CHRISTMAS</h1> -->
   </div>
 
   <script>
-    const canvas = document.getElementById('snow');
+    const canvas = document.getElementById('scene');
     const ctx = canvas.getContext('2d');
-    let w = canvas.width = window.innerWidth;
-    let h = canvas.height = window.innerHeight;
 
-    const flakes = Array.from({ length: 100 }, () => ({
-      x: Math.random() * w,
-      y: Math.random() * h,
-      r: Math.random() * 3 + 1,
-      v: Math.random() * 1 + 0.5
-    }));
+    let width, height, dpr, scaleFactor;
+    let treeParticles = [];
+    let snowParticles = [];
+    let meteors = [];
+    let sparks = [];
 
-    function draw() {
-      ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
-      flakes.forEach(f => {
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fill();
-        f.y += f.v;
-        if (f.y > h) { f.y = -5; f.x = Math.random() * w; }
-      });
-      requestAnimationFrame(draw);
+    let angleY = 0;
+    let targetSpeed = 0.008;
+    let pointerX = 0;
+    let isLandscapeMobile = false;
+
+    const colors = ['#fde047', '#38bdf8', '#f43f5e', '#34d399', '#ffffff', '#fbbf24'];
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      isLandscapeMobile = height < 480 && width > height;
+      scaleFactor = Math.min(width, height) / (isLandscapeMobile ? 380 : 580);
+      initParticles();
     }
-    draw();
 
-    window.addEventListener('resize', () => {
-      w = canvas.width = window.innerWidth;
-      h = canvas.height = window.innerHeight;
+    function initParticles() {
+      treeParticles = [];
+      const total = Math.min(900, Math.max(450, Math.floor((width * height) / 1400)));
+
+      for (let i = 0; i < total; i++) {
+        const progress = i / total;
+        const spiral = i % 2 === 0 ? 0 : Math.PI;
+        const theta = progress * Math.PI * 16 + spiral + (Math.random() - 0.5) * 0.4;
+        const radius = progress * 155 * scaleFactor + (Math.random() - 0.5) * 14 * scaleFactor;
+        const y = (progress - 0.52) * 340 * scaleFactor;
+
+        treeParticles.push({
+          x: Math.cos(theta) * radius,
+          y: y,
+          z: Math.sin(theta) * radius,
+          size: (Math.random() * 2.2 + 1.1) * Math.max(0.75, scaleFactor),
+          color: colors[Math.floor(Math.random() * colors.length)],
+          blinkOffset: Math.random() * Math.PI * 2,
+          isOrnament: Math.random() > 0.85
+        });
+      }
+
+      const snowCount = Math.min(160, Math.max(60, Math.floor((width * height) / 9000)));
+      snowParticles = Array.from({ length: snowCount }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        z: Math.random() * 0.8 + 0.2,
+        r: Math.random() * 2.5 + 0.8,
+        vy: Math.random() * 1.2 + 0.5,
+        vx: Math.random() * 0.5 - 0.25
+      }));
+    }
+
+    function spawnMeteor() {
+      if (meteors.length < 2 && Math.random() < 0.015) {
+        meteors.push({
+          x: Math.random() * width * 1.2,
+          y: -20,
+          len: Math.random() * 90 + 60,
+          speed: Math.random() * 10 + 12,
+          alpha: 1
+        });
+      }
+    }
+
+    function createSparks(x, y) {
+      for (let i = 0; i < 24; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = Math.random() * 4 + 1.5;
+        sparks.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 1,
+          color: colors[Math.floor(Math.random() * colors.length)]
+        });
+      }
+    }
+
+    function drawStar(cx, cy, r) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.translate(cx, cy);
+      ctx.shadowBlur = 25;
+      ctx.shadowColor = '#fde047';
+      ctx.fillStyle = '#fef08a';
+      for (let i = 0; i < 5; i++) {
+        ctx.lineTo(Math.cos((18 + i * 72) * Math.PI / 180) * r, -Math.sin((18 + i * 72) * Math.PI / 180) * r);
+        ctx.lineTo(Math.cos((54 + i * 72) * Math.PI / 180) * (r * 0.45), -Math.sin((54 + i * 72) * Math.PI / 180) * (r * 0.45));
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function animate(time) {
+      ctx.clearRect(0, 0, width, height);
+
+      const centerX = isLandscapeMobile ? width * 0.32 : width * 0.5;
+      const centerY = isLandscapeMobile ? height * 0.52 : height * 0.45;
+      const fov = 450 * scaleFactor;
+
+      spawnMeteor();
+      for (let i = meteors.length - 1; i >= 0; i--) {
+        const m = meteors[i];
+        const grad = ctx.createLinearGradient(m.x, m.y, m.x + m.len, m.y - m.len * 0.6);
+        grad.addColorStop(0, `rgba(255, 255, 255, ${m.alpha})`);
+        grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(m.x, m.y);
+        ctx.lineTo(m.x + m.len, m.y - m.len * 0.6);
+        ctx.stroke();
+
+        m.x -= m.speed;
+        m.y += m.speed * 0.6;
+        m.alpha -= 0.015;
+        if (m.alpha <= 0) meteors.splice(i, 1);
+      }
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+      for (const s of snowParticles) {
+        ctx.globalAlpha = s.z * 0.85;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r * s.z, 0, Math.PI * 2);
+        ctx.fill();
+        s.y += s.vy * s.z;
+        s.x += s.vx;
+        if (s.y > height) { s.y = -5; s.x = Math.random() * width; }
+      }
+      ctx.globalAlpha = 1;
+
+      angleY += targetSpeed + pointerX * 0.02;
+      const cosA = Math.cos(angleY);
+      const sinA = Math.sin(angleY);
+
+      const projected = treeParticles.map(p => {
+        const rx = p.x * cosA - p.z * sinA;
+        const rz = p.z * cosA + p.x * sinA;
+        const scale = fov / (fov + rz + 200 * scaleFactor);
+        return {
+          ...p,
+          sx: centerX + rx * scale,
+          sy: centerY + p.y * scale,
+          rz,
+          scale
+        };
+      });
+
+      projected.sort((a, b) => b.rz - a.rz);
+
+      ctx.globalCompositeOperation = 'lighter';
+      for (const p of projected) {
+        const pulse = 0.65 + 0.35 * Math.sin(time * 0.004 + p.blinkOffset);
+        const radius = p.size * p.scale * (p.isOrnament ? 1.5 : 1);
+
+        ctx.beginPath();
+        ctx.arc(p.sx, p.sy, radius, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = Math.min(1, p.scale * pulse);
+        ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+
+      drawStar(centerX, centerY - 190 * scaleFactor, 15 * Math.max(0.8, scaleFactor));
+
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i];
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, 2.5 * sp.life, 0, Math.PI * 2);
+        ctx.fillStyle = sp.color;
+        ctx.globalAlpha = sp.life;
+        ctx.fill();
+        sp.x += sp.vx;
+        sp.y += sp.vy;
+        sp.vy += 0.06;
+        sp.life -= 0.025;
+        if (sp.life <= 0) sparks.splice(i, 1);
+      }
+      ctx.globalAlpha = 1;
+
+      requestAnimationFrame(animate);
+    }
+
+    window.addEventListener('pointermove', e => {
+      pointerX = (e.clientX / width - 0.5) * 1.5;
     });
+    window.addEventListener('pointerleave', () => {
+      pointerX = 0;
+    });
+    window.addEventListener('pointerdown', e => {
+      createSparks(e.clientX, e.clientY);
+    });
+
+    let resizeTimer;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(resize, 120);
+    });
+
+    resize();
+    requestAnimationFrame(animate);
   </script>
 </body>
 </html>
